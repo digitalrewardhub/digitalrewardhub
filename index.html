@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4f46e5"><title>Digital Reward Hub</title>
+<style>
+:root{--ink:#18213b;--muted:#68738c;--brand:#5548e8;--bg:#f4f6ff;--line:#e8eaf5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(125deg,#4338ca,#7c3aed);color:white;padding:25px 18px 32px;border-radius:0 0 28px 28px}
+.top{max-width:920px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:800;font-size:20px}.pill{background:#ffffff24;padding:8px 12px;border-radius:30px;font-weight:700}
+main{max-width:920px;margin:-12px auto 40px;padding:0 15px}.balance{background:white;border-radius:18px;padding:18px;box-shadow:0 8px 25px #28316b12;display:flex;justify-content:space-between;align-items:center;gap:12px}.muted{color:var(--muted);font-size:13px}.coins{font-size:27px;font-weight:850;color:var(--brand)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}.tile,.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:16px}.tile strong{display:block;margin:7px 0 3px}.emoji{font-size:25px}.panel{margin-top:14px}.panel h2{font-size:18px;margin:0 0 12px}
+button{border:0;border-radius:12px;padding:12px 16px;background:var(--brand);color:white;font-weight:750;font-size:14px;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#eeedff;color:#4338ca}.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#question{font-weight:750;font-size:17px;line-height:1.5;margin:12px 0}.answers{display:grid;gap:9px}.answer{background:#f7f7ff;color:var(--ink);border:1px solid var(--line);text-align:left}.answer.correct{background:#e8f8ee;border-color:#8ed5a5}.answer.wrong{background:#fff0f0;border-color:#f3aaaa}
+.notice{background:#fff8e7;color:#79550a;padding:12px;border-radius:12px;font-size:13px;line-height:1.5}.hidden{display:none}.progress{height:8px;background:#eceeff;border-radius:10px;overflow:hidden;margin:10px 0}.progress span{display:block;height:100%;background:#6657ef;width:0}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(min-width:650px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head>
+<body>
+<header><div class="top"><div><div class="brand">🎁 Digital Reward Hub</div><div style="opacity:.85;font-size:13px">Learn • Play • Earn Rewards</div></div><div class="pill">⭐ <span id="headerCoins">0</span> Coins</div></div></header>
+<main>
+<section class="balance"><div><div class="muted">आपका कुल बैलेंस</div><div class="coins">🪙 <span id="balance">0</span> Coins</div><div class="muted">Demo wallet · सुरक्षित अकाउंट बाद में जोड़ा जाएगा</div></div><button class="secondary" id="historyBtn">History</button></section>
+<div class="grid">
+<div class="tile"><div class="emoji">🧠</div><strong>GK Quiz</strong><div class="muted">25 सवाल · 10 मिनट</div></div>
+<div class="tile"><div class="emoji">📰</div><strong>Current Affairs</strong><div class="muted">Daily practice</div></div>
+<div class="tile"><div class="emoji">🎯</div><strong>Daily Limit</strong><div class="muted">2000 coins</div></div>
+<div class="tile"><div class="emoji">💰</div><strong>Rewards</strong><div class="muted">Demo points only</div></div>
+</div>
+<section class="panel" id="quizPanel"><div class="row"><h2>आज का GK Quiz</h2><span class="muted" id="quizMeta">25 प्रश्न · 10 मिनट</span></div>
+<p class="muted">हर सही उत्तर पर 20 coins. 25 सही उत्तर पूरे करने पर 500 coins (= प्रस्तावित ₹5 reward). गलत उत्तर पर 0 coins.</p>
+<div id="quizIntro"><button id="startBtn">Quiz शुरू करें</button></div>
+<div id="quizArea" class="hidden"><div class="row"><span class="muted" id="qCount">प्रश्न 1/25</span><span class="muted" id="timer">10:00</span></div><div class="progress"><span id="bar"></span></div><div id="question"></div><div class="answers" id="answers"></div><p class="muted" id="feedback" aria-live="polite"></p><div class="row"><span class="muted" id="earned">कमाए: 0 coins</span><button id="nextBtn" disabled>अगला प्रश्न</button></div></div>
+<div id="quizResult" class="hidden"></div></section>
+<section class="panel"><h2>रिवॉर्ड नियम</h2><div class="notice">यह शुरुआती UI demo है। Coins अभी केवल इसी browser में demo रूप में सेव होते हैं। असली रुपये का भुगतान, login, server-side timer, anti-cheat, admin approval और payment gateway अभी जुड़े नहीं हैं। कोई वास्तविक cash earning या payout का वादा नहीं है।</div></section>
+<section class="panel hidden" id="historyPanel"><h2>Coin History</h2><div id="historyList" class="muted">अभी कोई activity नहीं।</div></section>
+</main><footer>© Digital Reward Hub · Learning first, rewards responsibly</footer>
+<script>
+const $=id=>document.getElementById(id);
+let coins=Number(localStorage.getItem('drh_coins')||0),earned=0,index=0,seconds=600,interval=null,answered=false,history=JSON.parse(localStorage.getItem('drh_history')||'[]');
+const questions=[
+['भारत की राजधानी क्या है?',['मुंबई','नई दिल्ली','जयपुर','लखनऊ'],1],
+['भारत का संविधान कब लागू हुआ?',['15 अगस्त 1947','26 जनवरी 1950','2 अक्टूबर 1950','26 नवंबर 1949'],1],
+['सौरमंडल का सबसे बड़ा ग्रह कौन-सा है?',['पृथ्वी','मंगल','बृहस्पति','शुक्र'],2],
+['भारत का राष्ट्रीय पशु कौन है?',['शेर','बाघ','हाथी','मोर'],1],
+['पानी का रासायनिक सूत्र क्या है?',['CO2','O2','H2O','NaCl'],2],
+['लोकसभा का सामान्य कार्यकाल कितने वर्ष है?',['4','5','6','7'],1],
+['भारत की सबसे लंबी नदी (भारत में बहाव के आधार पर) कौन-सी है?',['यमुना','गोदावरी','गंगा','नर्मदा'],2],
+['कंप्यूटर का मस्तिष्क किसे कहते हैं?',['RAM','CPU','Monitor','Mouse'],1],
+['विश्व पर्यावरण दिवस कब मनाया जाता है?',['5 जून','22 अप्रैल','1 मई','16 सितंबर'],0],
+['ताजमहल किस शहर में है?',['दिल्ली','आगरा','लखनऊ','जयपुर'],1],
+['भारत के प्रथम राष्ट्रपति कौन थे?',['डॉ. राजेंद्र प्रसाद','जवाहरलाल नेहरू','सरदार पटेल','डॉ. राधाकृष्णन'],0],
+['भारतीय रिजर्व बैंक की स्थापना किस वर्ष हुई?',['1935','1947','1950','1920'],0],
+['पौधे प्रकाश संश्लेषण में कौन-सी गैस लेते हैं?',['ऑक्सीजन','नाइट्रोजन','कार्बन डाइऑक्साइड','हाइड्रोजन'],2],
+['ओलंपिक के प्रतीक में कितने छल्ले हैं?',['4','5','6','7'],1],
+['भारत का राष्ट्रीय गीत कौन-सा है?',['जन गण मन','वंदे मातरम्','सारे जहाँ से अच्छा','ऐ मेरे वतन'],1],
+['किस ग्रह को लाल ग्रह कहते हैं?',['शनि','मंगल','बुध','वरुण'],1],
+['संयुक्त राष्ट्र दिवस कब है?',['24 अक्टूबर','10 दिसंबर','5 जून','1 जनवरी'],0],
+['भारत में हरित क्रांति का संबंध किससे है?',['दूध','कृषि उत्पादन','मछली','उद्योग'],1],
+['मानव शरीर में रक्त पंप कौन करता है?',['फेफड़े','यकृत','हृदय','गुर्दे'],2],
+['किस धातु को तरल धातु कहा जाता है?',['लोहा','पारा','तांबा','चांदी'],1],
+['भारत का राष्ट्रीय पक्षी कौन है?',['कबूतर','मोर','तोता','हंस'],1],
+['किस विटामिन का निर्माण धूप से शरीर में होता है?',['A','B12','C','D'],3],
+['भारत की संसद के कितने सदन हैं?',['एक','दो','तीन','चार'],1],
+['किस महासागर का नाम भारत के नाम पर है?',['प्रशांत','हिंद','अटलांटिक','आर्कटिक'],1],
+['शिक्षक दिवस भारत में कब मनाया जाता है?',['5 सितंबर','14 नवंबर','2 अक्टूबर','15 अगस्त'],0]
+];
+function renderCoins(){$('balance').textContent=coins;$('headerCoins').textContent=coins;localStorage.setItem('drh_coins',coins)}
+function saveHistory(s){history.unshift(s);history=history.slice(0,30);localStorage.setItem('drh_history',JSON.stringify(history))}
+function showHistory(){$('historyPanel').classList.toggle('hidden');$('historyList').innerHTML=history.length?history.map(x=>'<p>• '+x+'</p>').join(''):'अभी कोई activity नहीं।'}
+$('historyBtn').onclick=showHistory;
+function start(){index=0;earned=0;seconds=600;$('quizIntro').classList.add('hidden');$('quizResult').classList.add('hidden');$('quizArea').classList.remove('hidden');renderQuestion();clearInterval(interval);interval=setInterval(()=>{seconds--; $('timer').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');if(seconds<=0)finish(true)},1000)}
+function renderQuestion(){answered=false;$('nextBtn').disabled=true;$('feedback').textContent='';$('qCount').textContent='प्रश्न '+(index+1)+'/25';$('bar').style.width=(index/25*100)+'%';$('earned').textContent='कमाए: '+earned+' coins';let q=questions[index];$('question').textContent=q[0];$('answers').innerHTML='';q[1].forEach((a,i)=>{let b=document.createElement('button');b.className='answer';b.textContent=a;b.onclick=()=>choose(i,b);$('answers').appendChild(b)})}
+function choose(i,btn){if(answered)return;answered=true;let correct=questions[index][2];[...$('answers').children].forEach((b,n)=>{b.disabled=true;if(n===correct)b.classList.add('correct')});if(i===correct){earned+=20;btn.classList.add('correct');$('feedback').textContent='सही जवाब! +20 coins';}else{btn.classList.add('wrong');$('feedback').textContent='गलत जवाब। इस प्रश्न पर 0 coins.'} $('earned').textContent='कमाए: '+earned+' coins';$('nextBtn').disabled=false}
+$('nextBtn').onclick=()=>{if(index<24){index++;renderQuestion()}else finish(false)};
+function finish(timeout){clearInterval(interval);let cap=Math.min(2000,Math.max(0,2000-(Number(localStorage.getItem('drh_daily')||0))));let credited=Math.min(earned,cap);coins+=credited;localStorage.setItem('drh_daily',Number(localStorage.getItem('drh_daily')||0)+credited);renderCoins();saveHistory('Quiz: +'+credited+' demo coins · '+new Date().toLocaleString('hi-IN'));$('quizArea').classList.add('hidden');$('quizResult').classList.remove('hidden');$('quizResult').innerHTML='<h3>'+(timeout?'समय समाप्त':'Quiz पूरा हुआ')+'</h3><p>आपके सही उत्तरों से अर्जित: <b>'+earned+' coins</b></p><p>इस demo में जोड़े गए: <b>'+credited+' coins</b></p><p class="muted">25/25 सही होने पर 500 coins पूरे होते हैं। Coins वास्तविक पैसे नहीं हैं।</p><button onclick="location.reload()">Dashboard पर जाएँ</button>'}
+$('startBtn').onclick=start;renderCoins();
+</script></body></html>
